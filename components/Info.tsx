@@ -8,7 +8,7 @@ const Info = () => {
         <input type="radio" name="my-accordion-3" defaultChecked />
         <div className="collapse-title font-bold">Who is this for?</div>
         <div className="collapse-content">
-          <p>For users looking to remove Cinemeta catalogs from the Board and Discover pages in Stremio while keeping them available in search results, this workaround provides an effective solution.</p>
+          <p>For users looking to remove Cinemeta catalogs from the Board and Discover pages in Stremio. This tool also allows you to selectively hide Cinemeta from search results, giving you full control over your interface without breaking core functionality.</p>
         </div>
       </div>
       <div className="collapse collapse-plus bg-gray-800">
@@ -65,7 +65,7 @@ const Info = () => {
             {`Near the top of the page there is a button where you can pick which mode this page is in.`}
           </p>
           <p>
-            {`"Hide" mode will let you make and download a backup of your current addons as well as hide Cinemeta Catalogs from your board and discover pages in Stremio`}
+            {`"Hide" mode will let you make and download a backup of your current addons as well as configure visibility for Cinemeta Catalogs on your Home screen and Search results.`}
           </p>
           <p>
             {`"Restore" mode will let you restore your stremio addons based on the backup file that was created`}
