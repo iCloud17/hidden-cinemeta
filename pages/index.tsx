@@ -24,43 +24,84 @@ export default function Home() {
   const [catalogs, setCatalogs] = useState<SimpleCatalog[]>([]);
   const [pageMode, setPageMode] = useState<PageSetup>("hide");
   const [syncStatus, setSyncStatus] = useState(false)
-  // State to control whether Cinemeta search is hidden globally
-  const [hideSearch, setHideSearch] = useState(false);
+  
+  // Separate state for Home and Search hidden items
+  const [hiddenHomeItems, setHiddenHomeItems] = useState<SimpleCatalog[]>([]);
+  const [hiddenSearchItems, setHiddenSearchItems] = useState<SimpleCatalog[]>([]);
 
   function getCatalogKey(catalog: SimpleCatalog): string {
     return `${catalog.id}_${catalog.type}_${catalog.name}`;
   }
 
-  const [hiddenItems, setHiddenItems] = useState<SimpleCatalog[]>([]);
   const { handleSubmit } = useForm();
 
-  // Handle hide/show field toggling
-  const handleCheckboxChange = (catalog: SimpleCatalog) => {
-    // We are setting the hiddenItems value
-    setHiddenItems((prevHiddenItems) =>
-      // We are checking if the value is already hidden
-      prevHiddenItems.some(
+  // --- Checkbox Logic ---
+
+  /**
+   * Toggles the presence of a catalog item in a given list.
+   * If the item exists, it's removed; otherwise, it's added.
+   * This is a generic utility function for managing lists of catalogs in state.
+   *
+   * @param list - The current list of catalog items from state.
+   * @param setList - The state setter function for the list.
+   * @param catalog - The catalog item to toggle.
+   */
+  const toggleItemInList = (list: SimpleCatalog[], setList: Function, catalog: SimpleCatalog) => {
+    // Uses the state setter's callback form to ensure we have the latest state.
+    setList((prevItems: SimpleCatalog[]) =>
+      // Check if the item already exists in the list by matching its composite key.
+      prevItems.some(
         (item) =>
           item.id === catalog.id &&
           item.type === catalog.type &&
           item.name === catalog.name // Check all 3 values
       )
-      // If already hidden, then filter out the entry and update hidden items state  
-      ? prevHiddenItems.filter(
+        // If it exists, filter it out (remove it).
+        ? prevItems.filter(
           (item) =>
-            !(item.id === catalog.id && item.type === catalog.type && item.name === catalog.name) // Unhide by matching all 3 values
+            !(item.id === catalog.id && item.type === catalog.type && item.name === catalog.name)
         )
-        // If not hidden already, then add it to state
-        : [...prevHiddenItems, catalog] // Hide the catalog
+        // If it doesn't exist, add it to the end of the list.
+        : [...prevItems, catalog]
     );
+  };
+
+  // Helper for "Select All" / "Deselect All"
+  const toggleAllInList = (currentList: SimpleCatalog[], setList: Function, allCatalogs: SimpleCatalog[]) => {
+    // If all are currently selected, clear the list (Deselect All)
+    // Otherwise, fill the list (Select All)
+    const isAllSelected = currentList.length === allCatalogs.length;
+    
+    if (isAllSelected) {
+        setList([]);
+    } else {
+        setList([...allCatalogs]);
+    }
+  };
+
+  const handleHomeCheckboxChange = (catalog: SimpleCatalog) => {
+    toggleItemInList(hiddenHomeItems, setHiddenHomeItems, catalog);
+  };
+
+  const handleSearchCheckboxChange = (catalog: SimpleCatalog) => {
+    toggleItemInList(hiddenSearchItems, setHiddenSearchItems, catalog);
+  };
+
+  const handleSelectAllHome = () => {
+    toggleAllInList(hiddenHomeItems, setHiddenHomeItems, catalogs);
+  };
+
+  const handleSelectAllSearch = () => {
+    toggleAllInList(hiddenSearchItems, setHiddenSearchItems, catalogs);
   };
 
   // Handle form submission
   const onHideFormSubmit = () => {
-    console.log('Hidden Items', hiddenItems)
-    // This function takes the original addon list, the catalogs to hide from home,
-    // and the global search toggle to create the new addon configuration.
-    const processedAddons = updateAddons(addons, hiddenItems, hideSearch)
+    console.log('Hidden Home Items', hiddenHomeItems)
+    console.log('Hidden Search Items', hiddenSearchItems)
+    
+    // Pass both arrays to the update function
+    const processedAddons = updateAddons(addons, hiddenHomeItems, hiddenSearchItems)
     setUpdatedAddons(processedAddons)
     console.log("Updated add-ons", processedAddons)
     // TODO: At some point reset hiddenItems and Catalogs
@@ -95,15 +136,15 @@ export default function Home() {
 
   // For Debugging
   useEffect(() => {
-    console.log("Update to catalogs", catalogs)
+    console.debug("Update to catalogs", catalogs)
   }, [catalogs])
 
   useEffect(() => {
-    console.log("Update to hidden items", hiddenItems)
-  }, [hiddenItems])
+    console.debug("Update to hidden items", hiddenHomeItems, hiddenSearchItems)
+  }, [hiddenHomeItems, hiddenSearchItems])
 
   useEffect(() => {
-    console.log("Update to updated addons", updatedAddons)
+    console.debug("Update to updated addons", updatedAddons)
   }, [updatedAddons])
 
 
@@ -263,15 +304,9 @@ export default function Home() {
               {/* Form to Pick Catalogs to Hide */}
               <div className="p-4">
                 <form className="flex flex-col items-center space-y-4" onSubmit={handleSubmit(onHideFormSubmit)}>
-                  {/* This toggle controls whether to hide the Cinemeta search bar globally */}
-                  <div className="form-control w-full max-w-xs">
-                    <label className="label cursor-pointer">
-                      <span className="label-text">Hide Cinemeta from Search Results?</span>
-                      <input type="checkbox" className="toggle" checked={hideSearch} onChange={() => setHideSearch(!hideSearch)} />
-                    </label>
-                  </div>
-                  <div className="overflow-x-auto">
-
+                  
+                  <div className="overflow-x-auto w-full">
+                    <p className="font-bold text-lg mb-2 text-center">Configure Visibility:</p>
                     <table className="table-xs sm:table-sm md:table-md lg:table-lg table table-zebra">
                       {/* head */}
                       <thead>
@@ -280,7 +315,33 @@ export default function Home() {
                           <th>ID</th>
                           <th>Type</th>
                           <th>Name</th>
-                          <th>Hide?</th>
+                          {/* Column Header: Hide from Home */}
+                          <th className="text-center align-middle">
+                            {/* Changed to flex-row and items-center for better alignment */}
+                            <div className="flex flex-row items-center justify-center gap-2">
+                              <span>Hide from Home?</span>
+                              <input 
+                                type="checkbox" 
+                                className="checkbox" 
+                                checked={catalogs.length > 0 && hiddenHomeItems.length === catalogs.length}
+                                onChange={handleSelectAllHome}
+                                title="Select All / Deselect All"
+                              />
+                            </div>
+                          </th>
+                          {/* Column Header: Hide from Search */}
+                          <th className="text-center align-middle">
+                            <div className="flex flex-row items-center justify-center gap-2">
+                                <span>Hide from Search?</span>
+                                <input 
+                                    type="checkbox" 
+                                    className="checkbox"
+                                    checked={catalogs.length > 0 && hiddenSearchItems.length === catalogs.length}
+                                    onChange={handleSelectAllSearch}
+                                    title="Select All / Deselect All"
+                                />
+                            </div>
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
@@ -290,7 +351,22 @@ export default function Home() {
                             <td>{catalog.id}</td>
                             <td>{catalog.type}</td>
                             <td>{catalog.name}</td>
-                            <td><input type="checkbox" className="checkbox" onChange={() => handleCheckboxChange(catalog)} checked={hiddenItems.includes(catalog)} /></td>
+                            <td className="text-center">
+                                <input 
+                                    type="checkbox" 
+                                    className="checkbox" 
+                                    onChange={() => handleHomeCheckboxChange(catalog)} 
+                                    checked={hiddenHomeItems.includes(catalog)} 
+                                />
+                            </td>
+                            <td className="text-center">
+                                <input 
+                                    type="checkbox" 
+                                    className="checkbox" 
+                                    onChange={() => handleSearchCheckboxChange(catalog)} 
+                                    checked={hiddenSearchItems.includes(catalog)} 
+                                />
+                            </td>
                           </tr>
 
                         ))}

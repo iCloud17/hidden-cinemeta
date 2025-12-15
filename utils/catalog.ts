@@ -31,57 +31,64 @@ interface Addon {
   [key: string]: any;
 }
 
-export function updateAddons(addons: any[], hiddenItems: Catalog[], hideSearch: boolean): any[] {
+export function updateAddons(addons: any[], hiddenHomeItems: Catalog[], hiddenSearchItems: Catalog[]): any[] {
   return addons.map((addon: Addon) => {
     // We only want to modify the Cinemeta addon
     if (addon.manifest.id === "com.linvo.cinemeta") {
       const updatedCatalogs = addon.manifest.catalogs?.map((catalog: Catalog) => {
-        // Check if the catalog is marked as hidden from the homepage
-        const isHidden = hiddenItems.some(
+        
+        // Check 1: Is this catalog hidden from the Home Screen?
+        const isHiddenFromHome = hiddenHomeItems.some(
           (hiddenItem) =>
             hiddenItem.name === catalog.name &&
             hiddenItem.id === catalog.id &&
             hiddenItem.type === catalog.type
         );
 
-        // Create a shallow copy of the extra array
+        // Check 2: Is this catalog hidden from Search Results?
+        const isHiddenFromSearch = hiddenSearchItems.some(
+            (hiddenItem) =>
+              hiddenItem.name === catalog.name &&
+              hiddenItem.id === catalog.id &&
+              hiddenItem.type === catalog.type
+          );
+
         let updatedExtra = catalog.extra ? [...catalog.extra] : [];
         let updatedExtraSupported = catalog.extraSupported ? [...catalog.extraSupported] : [];
 
-        // Determine names
-        const currentSearchName = hideSearch ? "removed-search" : "search";
-        const oldSearchName = hideSearch ? "search" : "removed-search";
+        // Logic: If hidden from search, use 'removed-search'. If visible, use 'search'.
+        const targetSearchName = isHiddenFromSearch ? "removed-search" : "search";
+        const otherSearchName = isHiddenFromSearch ? "search" : "removed-search";
 
-        // Find the index of the search entry
+        // Find index of existing search entry (could be named 'search' or 'removed-search')
         const searchEntryIndex = updatedExtra.findIndex((entry) => entry.name === "search" || entry.name === "removed-search");
 
         if (searchEntryIndex !== -1) {
-            // FIX: Create a copy of the object before modifying it to avoid mutating state
+            // Clone the object to avoid mutation
             updatedExtra[searchEntryIndex] = { ...updatedExtra[searchEntryIndex] };
 
-            // Rename the search entry based on the hideSearch flag
-            updatedExtra[searchEntryIndex].name = currentSearchName;
+            // Apply the name (hiding or showing it in search)
+            updatedExtra[searchEntryIndex].name = targetSearchName;
 
-            // Handle Hide from Home Logic
-            if (isHidden) {
+            // Apply Home Screen logic (isRequired=true hides it from Home)
+            if (isHiddenFromHome) {
                 updatedExtra[searchEntryIndex].isRequired = true;
             } else {
                 delete updatedExtra[searchEntryIndex].isRequired;
             }
 
-            // Clean up the extraSupported array
-            updatedExtraSupported = updatedExtraSupported.filter(it => it !== oldSearchName);
-            
-            // Add the new search name if missing
-            if (!updatedExtraSupported.includes(currentSearchName)) {
-                updatedExtraSupported.push(currentSearchName);
+            // Update supported lists: Remove old name, add new name
+            updatedExtraSupported = updatedExtraSupported.filter(it => it !== otherSearchName);
+            if (!updatedExtraSupported.includes(targetSearchName)) {
+                updatedExtraSupported.push(targetSearchName);
             }
-        } else if (isHidden) {
-            // Edge case: Add search extra if missing but needs to be hidden from home
-            updatedExtra.push({ name: currentSearchName, isRequired: true });
+        } else if (isHiddenFromHome) {
+            // Edge case: Catalog needs to be hidden from home but has no search entry.
+            // We create one to attach the isRequired flag.
+            updatedExtra.push({ name: targetSearchName, isRequired: true });
             
-            if (!updatedExtraSupported.includes(currentSearchName)) {
-                updatedExtraSupported.push(currentSearchName);
+            if (!updatedExtraSupported.includes(targetSearchName)) {
+                updatedExtraSupported.push(targetSearchName);
             }
         }
 
