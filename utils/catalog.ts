@@ -31,10 +31,12 @@ interface Addon {
   [key: string]: any;
 }
 
-export function updateAddons(addons: any[], hiddenItems: Catalog[]): any[] {
+export function updateAddons(addons: any[], hiddenItems: Catalog[], hideSearch: boolean): any[] {
   return addons.map((addon: Addon) => {
+    // We only want to modify the Cinemeta addon
     if (addon.manifest.id === "com.linvo.cinemeta") {
       const updatedCatalogs = addon.manifest.catalogs?.map((catalog: Catalog) => {
+        // Check if the catalog is marked as hidden from the homepage
         const isHidden = hiddenItems.some(
           (hiddenItem) =>
             hiddenItem.name === catalog.name &&
@@ -42,41 +44,45 @@ export function updateAddons(addons: any[], hiddenItems: Catalog[]): any[] {
             hiddenItem.type === catalog.type
         );
 
+        // Create a shallow copy of the extra array
         let updatedExtra = catalog.extra ? [...catalog.extra] : [];
         let updatedExtraSupported = catalog.extraSupported ? [...catalog.extraSupported] : [];
 
-        const extraSearchIndex = updatedExtra.findIndex((entry) => entry.name === "search");
+        // Determine names
+        const currentSearchName = hideSearch ? "removed-search" : "search";
+        const oldSearchName = hideSearch ? "search" : "removed-search";
 
-        if (isHidden) {
-          // Catalog is in hiddenItems
-          if (extraSearchIndex >= 0) {
-            // 'search' entry exists
-            if (updatedExtra[extraSearchIndex].isRequired !== true) {
-              updatedExtra[extraSearchIndex] = {
-                ...updatedExtra[extraSearchIndex],
-                isRequired: true,
-              };
-            }
-          } else {
-            // 'search' entry does not exist, add it
-            updatedExtra.push({ name: "search", isRequired: true });
-          }
+        // Find the index of the search entry
+        const searchEntryIndex = updatedExtra.findIndex((entry) => entry.name === "search" || entry.name === "removed-search");
 
-          // Ensure 'search' is in catalog.extraSupported
-          if (!updatedExtraSupported.includes("search")) {
-            updatedExtraSupported.push("search");
-          }
-        } else {
-          // Catalog is not in hiddenItems
-          if (extraSearchIndex >= 0) {
-            // 'search' entry exists
-            if (updatedExtra[extraSearchIndex].hasOwnProperty('isRequired')) {
-              const { isRequired, ...rest } = updatedExtra[extraSearchIndex];
-              updatedExtra[extraSearchIndex] = rest;
+        if (searchEntryIndex !== -1) {
+            // FIX: Create a copy of the object before modifying it to avoid mutating state
+            updatedExtra[searchEntryIndex] = { ...updatedExtra[searchEntryIndex] };
+
+            // Rename the search entry based on the hideSearch flag
+            updatedExtra[searchEntryIndex].name = currentSearchName;
+
+            // Handle Hide from Home Logic
+            if (isHidden) {
+                updatedExtra[searchEntryIndex].isRequired = true;
+            } else {
+                delete updatedExtra[searchEntryIndex].isRequired;
             }
-          }
-          // Optionally remove 'search' from extraSupported if not needed
-          // This can be handled if required
+
+            // Clean up the extraSupported array
+            updatedExtraSupported = updatedExtraSupported.filter(it => it !== oldSearchName);
+            
+            // Add the new search name if missing
+            if (!updatedExtraSupported.includes(currentSearchName)) {
+                updatedExtraSupported.push(currentSearchName);
+            }
+        } else if (isHidden) {
+            // Edge case: Add search extra if missing but needs to be hidden from home
+            updatedExtra.push({ name: currentSearchName, isRequired: true });
+            
+            if (!updatedExtraSupported.includes(currentSearchName)) {
+                updatedExtraSupported.push(currentSearchName);
+            }
         }
 
         return {

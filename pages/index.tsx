@@ -24,6 +24,8 @@ export default function Home() {
   const [catalogs, setCatalogs] = useState<SimpleCatalog[]>([]);
   const [pageMode, setPageMode] = useState<PageSetup>("hide");
   const [syncStatus, setSyncStatus] = useState(false)
+  // State to control whether Cinemeta search is hidden globally
+  const [hideSearch, setHideSearch] = useState(false);
 
   function getCatalogKey(catalog: SimpleCatalog): string {
     return `${catalog.id}_${catalog.type}_${catalog.name}`;
@@ -43,8 +45,8 @@ export default function Home() {
           item.type === catalog.type &&
           item.name === catalog.name // Check all 3 values
       )
-        // If already hidden, then filter out the entry and update hidden items state
-        ? prevHiddenItems.filter(
+      // If already hidden, then filter out the entry and update hidden items state  
+      ? prevHiddenItems.filter(
           (item) =>
             !(item.id === catalog.id && item.type === catalog.type && item.name === catalog.name) // Unhide by matching all 3 values
         )
@@ -56,7 +58,9 @@ export default function Home() {
   // Handle form submission
   const onHideFormSubmit = () => {
     console.log('Hidden Items', hiddenItems)
-    const processedAddons = updateAddons(addons, hiddenItems)
+    // This function takes the original addon list, the catalogs to hide from home,
+    // and the global search toggle to create the new addon configuration.
+    const processedAddons = updateAddons(addons, hiddenItems, hideSearch)
     setUpdatedAddons(processedAddons)
     console.log("Updated add-ons", processedAddons)
     // TODO: At some point reset hiddenItems and Catalogs
@@ -259,6 +263,13 @@ export default function Home() {
               {/* Form to Pick Catalogs to Hide */}
               <div className="p-4">
                 <form className="flex flex-col items-center space-y-4" onSubmit={handleSubmit(onHideFormSubmit)}>
+                  {/* This toggle controls whether to hide the Cinemeta search bar globally */}
+                  <div className="form-control w-full max-w-xs">
+                    <label className="label cursor-pointer">
+                      <span className="label-text">Hide Cinemeta from Search Results?</span>
+                      <input type="checkbox" className="toggle" checked={hideSearch} onChange={() => setHideSearch(!hideSearch)} />
+                    </label>
+                  </div>
                   <div className="overflow-x-auto">
 
                     <table className="table-xs sm:table-sm md:table-md lg:table-lg table table-zebra">
